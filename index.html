@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modulo-Kreis</title>
+<style>
+  :root {
+    --blau: #344A9A; --blau-hell: #e9ecf6; --text: #1c1f26; --schwach: #4b5563; --grund: #f6f7fb;
+    --kachel: #ffffff; --rahmen: #dfe3ee; --gut: #1a7f37; --schlecht: #b42318; --auf-blau: #ffffff; --akzent: #d9711c;
+    --schatten: 0 1px 3px rgba(0, 0, 40, .08); color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --blau: #9fb2ff; --blau-hell: #232a45; --text: #e8eaf0; --schwach: #b4bac8; --grund: #12141a;
+      --kachel: #1b1e27; --rahmen: #2d313b; --gut: #5cd17a; --schlecht: #ff8a80; --auf-blau: #12141a; --akzent: #f0a35e;
+      --schatten: none; color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--grund); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; background: var(--kachel); border-bottom: 1px solid var(--rahmen); }
+  .kopf h1 { font-size: 18px; margin: 0; flex: 1 1 auto; }
+  .kopf h1 small { font-size: 13px; font-weight: 400; color: var(--schwach); margin-left: 6px; }
+  .reiter { display: flex; gap: 6px; flex-wrap: wrap; }
+  .knopf { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 5px 11px; border-radius: 8px;
+    border: 1px solid var(--rahmen); background: var(--kachel); color: var(--text); font: inherit; font-size: 14px;
+    font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .knopf:hover { border-color: var(--blau); }
+  .knopf[aria-pressed="true"], .knopf.primaer { background: var(--blau); border-color: var(--blau); color: var(--auf-blau); }
+  .knopf:disabled { opacity: .55; cursor: default; }
+  .knopf.richtig { background: var(--gut); border-color: var(--gut); color: var(--auf-blau); opacity: 1; }
+  .knopf.falsch { background: var(--schlecht); border-color: var(--schlecht); color: var(--auf-blau); opacity: 1; }
+  .knopf.fehlt { border: 2px dashed var(--gut); }
+  :focus-visible { outline: 3px solid var(--blau); outline-offset: 2px; }
+  main.layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px; padding: 14px; max-width: 1400px; margin: 0 auto; }
+  .buehne { position: relative; height: clamp(320px, calc(100vh - 84px), 900px); background: var(--kachel); border: 1px solid var(--rahmen);
+    border-radius: 12px; overflow: hidden; box-shadow: var(--schatten); }
+  .buehne canvas { display: block; width: 100%; height: 100%; }
+  .buehne .marke { position: absolute; left: 10px; top: 8px; padding: 2px 9px; border-radius: 6px; background: var(--kachel);
+    border: 1px solid var(--rahmen); font-size: 14px; font-weight: 700; color: var(--blau); pointer-events: none; font-variant-numeric: tabular-nums; }
+  .panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .karte { background: var(--kachel); border: 1px solid var(--rahmen); border-radius: 12px; padding: 12px; box-shadow: var(--schatten); }
+  .karte h2 { font-size: 15px; margin: 0 0 6px; }
+  .karte p { margin: 6px 0; }
+  .klein { font-size: 13px; color: var(--schwach); }
+  .zeile { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .regler { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; margin-bottom: 6px; }
+  .regler label { font-weight: 700; min-width: 64px; font-variant-numeric: tabular-nums; }
+  .regler input[type=range] { width: 100%; accent-color: var(--blau); min-height: 28px; }
+  .info { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 14px; }
+  .info dt { color: var(--schwach); } .info dd { margin: 0; font-weight: 600; }
+  .stand { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+  .stand b { display: block; font-size: 22px; color: var(--blau); font-variant-numeric: tabular-nums; }
+  .stand span { font-size: 12px; color: var(--schwach); }
+  .ziel { display: block; width: 100%; max-width: 190px; aspect-ratio: 1; margin: 4px auto; border: 1px solid var(--rahmen); border-radius: 10px; }
+  .meldung { min-height: 1.5em; font-weight: 600; margin: 6px 0; }
+  .meldung.gut { color: var(--gut); } .meldung.schlecht { color: var(--schlecht); }
+  .wahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; margin: 6px 0; }
+  input[type=number] { font: inherit; font-size: 16px; width: 90px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--rahmen); background: var(--kachel); color: var(--text); }
+  [hidden] { display: none !important; }
+  details.mathe { max-width: 1400px; margin: 0 auto 28px; padding: 0 14px; }
+  details.mathe > div { background: var(--kachel); border: 1px solid var(--rahmen); border-top: 0; border-radius: 0 0 12px 12px; padding: 4px 18px 14px; }
+  details.mathe summary { cursor: pointer; font-weight: 700; padding: 10px 14px; background: var(--kachel); border: 1px solid var(--rahmen); border-radius: 12px; }
+  details.mathe[open] summary { border-radius: 12px 12px 0 0; }
+  details.mathe h3 { font-size: 16px; margin: 16px 0 4px; }
+  details.mathe p, details.mathe li { max-width: 80ch; }
+  .formel { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; font-size: 1.05em; padding: 2px 8px; background: var(--blau-hell); border-radius: 6px; display: inline-block; }
+  @media (max-width: 780px) {
+    main.layout { grid-template-columns: 1fr; padding: 10px; }
+    .buehne { height: min(94vw, 60vh); min-height: 280px; }
+  }
+  @media (prefers-reduced-motion: no-preference) { .knopf { transition: border-color .15s, background-color .15s; } }
+</style>
+</head>
+<body>
+<header class="kopf">
+  <h1><span data-t="titel">Modulo-Kreis</span><small data-t="untertitel">Einmaleins auf dem Kreis</small></h1>
+  <div class="reiter" role="group" data-ta="modusLabel">
+    <button class="knopf" type="button" id="m-entdecken" aria-pressed="true" data-t="entdecken">Entdecken</button>
+    <button class="knopf" type="button" id="m-raetsel" aria-pressed="false" data-t="raetsel">Rätsel</button>
+    <button class="knopf" type="button" id="m-aufgaben" aria-pressed="false" data-t="aufgaben">Aufgaben</button>
+  </div>
+</header>
+<main class="layout">
+  <div class="buehne">
+    <canvas id="leinwand" role="img" data-ta="leinwandLabel"></canvas>
+    <div class="marke" id="marke">n = 200, m = 2</div>
+  </div>
+  <div class="panel">
+    <section class="karte" id="p-regler">
+      <div class="regler">
+        <label for="r-n" id="l-n">n = 200</label>
+        <input type="range" id="r-n" min="2" max="400" step="1" value="200">
+        <label for="r-m" id="l-m">m = 2</label>
+        <input type="range" id="r-m" min="0" max="100" step="1" value="2">
+      </div>
+      <div class="zeile">
+        <button class="knopf" type="button" id="b-m-minus" data-ta="mMinus">m − 1</button>
+        <button class="knopf" type="button" id="b-m-plus" data-ta="mPlus">m + 1</button>
+        <button class="knopf" type="button" id="b-anim" aria-pressed="false" data-t="animieren">▶ Animation</button>
+        <button class="knopf" type="button" id="b-schritt" data-t="schritt" hidden>m + 0,1</button>
+        <button class="knopf" type="button" id="b-bunt" aria-pressed="true" data-t="bunt">bunt</button>
+      </div>
+    </section>
+    <!-- Entdecken -->
+    <section class="karte" id="p-entdecken">
+      <h2 data-t="eigenschaften">Eigenschaften</h2>
+      <dl class="info" id="info"></dl>
+      <h2 style="margin-top:10px" data-t="vorlagen">Schöne Muster</h2>
+      <div class="zeile" id="vorlagen"></div>
+    </section>
+    <!-- Rätsel -->
+    <section class="karte" id="p-raetsel" hidden>
+      <div class="stand">
+        <div><b id="r-runde">1</b><span data-t="raetselNr">Rätsel</span></div>
+        <div><b id="r-punkte">0</b><span data-t="punkte">Punkte</span></div>
+        <div><b id="r-rekord">0</b><span data-t="rekord">Rekord</span></div>
+      </div>
+      <div class="zeile" style="margin-top:8px" role="group" data-ta="stufeLabel">
+        <button class="knopf" type="button" id="s-leicht" aria-pressed="true" data-t="leicht">n bekannt</button>
+        <button class="knopf" type="button" id="s-schwer" aria-pressed="false" data-t="schwer">n und m gesucht</button>
+      </div>
+      <canvas class="ziel" id="ziel" role="img" data-ta="zielLabel"></canvas>
+      <p id="r-frage"></p>
+      <p class="meldung" id="r-meldung" aria-live="polite"></p>
+      <div class="zeile">
+        <button class="knopf primaer" type="button" id="b-pruefen" data-t="pruefen">Prüfen</button>
+        <button class="knopf" type="button" id="b-rtipp" data-t="tipp">Tipp (−3)</button>
+        <button class="knopf" type="button" id="b-aufgeben" data-t="aufgeben">Auflösen</button>
+        <button class="knopf" type="button" id="b-rweiter" data-t="weiter" hidden>Nächstes ▸</button>
+      </div>
+    </section>
+    <!-- Aufgaben -->
+    <section class="karte" id="p-aufgaben" hidden>
+      <div class="stand">
+        <div><b id="a-anzahl">0</b><span data-t="geloesteAufgaben">gelöst</span></div>
+        <div><b id="a-punkte">0</b><span data-t="punkte">Punkte</span></div>
+        <div><b id="a-serie">0</b><span data-t="serie">Serie</span></div>
+      </div>
+      <h2 style="margin-top:10px" id="a-titel"></h2>
+      <p id="a-frage"></p>
+      <div id="a-eingabe"></div>
+      <p class="meldung" id="a-meldung" aria-live="polite"></p>
+      <p class="klein" id="a-erklaerung"></p>
+      <div class="zeile">
+        <button class="knopf primaer" type="button" id="b-apruefen" data-t="pruefen">Prüfen</button>
+        <button class="knopf" type="button" id="b-aweiter" data-t="neueAufgabe">Neue Aufgabe ▸</button>
+      </div>
+    </section>
+  </div>
+</main>
+<details class="mathe">
+  <summary data-t="matheTitel">Die Mathematik dahinter</summary>
+  <div data-th="mathe"></div>
+</details>
+
+<script>
+"use strict";
+const TEXTE = {
+  de: {
+    titel: "Modulo-Kreis", untertitel: "Einmaleins auf dem Kreis", modusLabel: "Spielmodus",
+    entdecken: "Entdecken", raetsel: "Rätsel", aufgaben: "Aufgaben",
+    leinwandLabel: "Kreis mit n Punkten; jeder Punkt k ist mit dem Punkt m·k mod n verbunden",
+    mMinus: "m um 1 verkleinern", mPlus: "m um 1 vergrößern", animieren: "▶ Animation", anhalten: "❚❚ Anhalten", schritt: "m + 0,1", bunt: "bunt",
+    eigenschaften: "Eigenschaften", vorlagen: "Schöne Muster",
+    ggT: "ggT(m, n)", perm: "Permutation?", bild: "getroffene Punkte", fix: "Fixpunkte (m·k ≡ k)", kurve: "Hüllkurve",
+    ja: "ja – jeder Punkt wird genau einmal getroffen", nein: "nein", nichtGanz: "m ist nicht ganzzahlig – Zwischenbild der Animation",
+    kardioide: "Kardioide (1 Spitze)", nephroide: "Nephroide (2 Spitzen)", epi: "Epizykloide mit {s} Spitzen", keine: "–",
+    raetselNr: "Rätsel", punkte: "Punkte", rekord: "Rekord", stufeLabel: "Schwierigkeit", leicht: "n bekannt", schwer: "n und m gesucht",
+    zielLabel: "Zielmuster", frageLeicht: "Stelle mit den Reglern dieses Muster ein. Es ist n = {n}; finde m.",
+    frageSchwer: "Stelle mit den Reglern dieses Muster ein: Finde n (zähle die Punkte) und m.",
+    pruefen: "Prüfen", tipp: "Tipp (−3)", aufgeben: "Auflösen", weiter: "Nächstes ▸",
+    rRichtig: "Richtig! +{p} Punkte", rFalschN: "Die Anzahl der Punkte n stimmt noch nicht.", rFalschM: "n stimmt, aber m noch nicht.",
+    rGanz: "Stelle m auf eine ganze Zahl.", rTippText: "Zähle die Spitzen: Bei m entstehen meist m − 1 Spitzen. Außerdem gilt: m liegt zwischen {a} und {b}.",
+    rLoesung: "Lösung: n = {n}, m = {m}.", rekordNeu: " Neuer Rekord!",
+    geloesteAufgaben: "gelöst", serie: "Serie", neueAufgabe: "Neue Aufgabe ▸",
+    aRichtig: "Richtig! +10", aFalsch: "Leider falsch.",
+    a1t: "Permutationen", a1f: "Für welche m ∈ {1, …, {n1}} ist k ↦ m·k mod {n} eine Permutation der Punkte (jeder Punkt wird genau einmal getroffen)? Wähle alle aus. Tipp: Ein Klick zeigt das Muster.",
+    a1e: "k ↦ m·k ist genau dann bijektiv, wenn ggT(m, {n}) = 1. Das sind φ({n}) = {phi} Zahlen: {liste}.",
+    a2t: "Inverses modulo n", a2f: "Finde x ∈ {0, …, {n1}} mit {a} · x ≡ 1 (mod {n}).",
+    a2e: "{a} · {x} = {p} = {q} · {n} + 1. Weil ggT({a}, {n}) = 1, gibt es nach Bézout genau ein solches x (erweiterter euklidischer Algorithmus).",
+    a3t: "Bildgröße", a3f: "Wie viele verschiedene Punkte werden bei n = {n} und m = {m} getroffen?",
+    a3e: "Die Vielfachen von m modulo n sind genau die Vielfachen von d = ggT({m}, {n}) = {d}; davon gibt es n / d = {e}.",
+    a4t: "Fixpunkte", a4f: "Wie viele Punkte k ∈ {0, …, {n1}} bleiben bei n = {n}, m = {m} fest, d. h. m·k ≡ k (mod n)?",
+    a4e: "m·k ≡ k ⇔ (m − 1)·k ≡ 0 (mod n). Das hat genau ggT(m − 1, n) = ggT({m1}, {n}) = {e} Lösungen.",
+    a5t: "Bahnlänge", a5f: "Starte bei Punkt 1 und folge den Linien: 1 → {m} → {m}² → … (mod {n}). Nach wie vielen Schritten bist du zum ersten Mal wieder bei 1?",
+    a5e: "Das ist die Ordnung von {m} modulo {n}: {m}^{e} ≡ 1. Sie teilt φ({n}) = {phi} (Satz von Euler).",
+    matheTitel: "Die Mathematik dahinter",
+    mathe: `
+<h3>Rechnen modulo n</h3>
+<p>Zwei ganze Zahlen heißen <b>kongruent modulo n</b>, <span class="formel">a ≡ b (mod n)</span>, wenn n die Differenz a − b teilt – also wenn a und b beim Teilen durch n denselben Rest lassen. Die Reste 0, 1, …, n − 1 bilden den Ring <span class="formel">ℤ/nℤ</span>; man kann mit ihnen addieren und multiplizieren wie auf einem Zifferblatt. Auf dem Kreis sitzen genau diese n Reste.</p>
+<h3>Das Bild: k ↦ m·k mod n</h3>
+<p>Jeder Punkt k wird mit dem Punkt m·k mod n verbunden. Für große n sieht man die <b>Hüllkurve</b> der vielen Sehnen: Verbindet man den Winkel θ mit dem Winkel m·θ, entsteht eine <b>Epizykloide mit m − 1 Spitzen</b> – für m = 2 die <b>Kardioide</b> (Herzkurve), für m = 3 die <b>Nephroide</b> (Nierenkurve). Das ist dieselbe Kurve, die als Lichtreflex in einer Kaffeetasse erscheint (Brennlinie). Die Animation erlaubt auch nicht-ganzzahlige m und zeigt, wie die Kurven ineinander übergehen.</p>
+<h3>Wann ist das eine Permutation?</h3>
+<p>Die Abbildung k ↦ m·k ist genau dann bijektiv, wenn <span class="formel">ggT(m, n) = 1</span>:</p>
+<ul>
+<li>Ist ggT(m, n) = 1, so gibt es nach dem <b>Lemma von Bézout</b> ganze Zahlen x, y mit <span class="formel">m·x + n·y = 1</span>, also <span class="formel">m·x ≡ 1 (mod n)</span>. Multiplikation mit dem <b>Inversen</b> x macht die Abbildung rückgängig.</li>
+<li>Ist d = ggT(m, n) &gt; 1, so gilt m·(n/d) ≡ 0 ≡ m·0: zwei Punkte haben dasselbe Bild. Allgemein werden genau <span class="formel">n / ggT(m, n)</span> Punkte getroffen.</li>
+</ul>
+<p>Die Anzahl der zu n teilerfremden Reste ist die <b>Eulersche φ-Funktion</b>, z. B. φ(12) = 4 (m = 1, 5, 7, 11). Fixpunkte sind die Lösungen von (m − 1)·k ≡ 0; davon gibt es <span class="formel">ggT(m − 1, n)</span>.</p>
+<h3>Inverse berechnen</h3>
+<p>Der <b>erweiterte euklidische Algorithmus</b> findet x und y. Beispiel 7 modulo 26:<br>
+26 = 3·7 + 5, 7 = 1·5 + 2, 5 = 2·2 + 1. Rückwärts: 1 = 5 − 2·2 = 3·5 − 2·7 = 3·26 − 11·7.<br>
+Also ist −11 ≡ 15 das Inverse: 7 · 15 = 105 = 4·26 + 1.</p>
+<h3>Bahnen und der Satz von Euler</h3>
+<p>Folgt man den Linien von 1 aus, besucht man 1, m, m², m³, … Ist ggT(m, n) = 1, kommt man irgendwann zurück zu 1; die Länge dieser Bahn heißt <b>Ordnung</b> von m. Sie teilt φ(n), daher gilt der <b>Satz von Euler</b> <span class="formel">m<sup>φ(n)</sup> ≡ 1 (mod n)</span> – für Primzahlen p der kleine Satz von Fermat <span class="formel">m<sup>p−1</sup> ≡ 1 (mod p)</span>. Darauf beruht z. B. das RSA-Verschlüsselungsverfahren.</p>`
+  },
+  en: {
+    titel: "Modulo circle", untertitel: "Times tables on a circle", modusLabel: "Game mode",
+    entdecken: "Explore", raetsel: "Puzzle", aufgaben: "Exercises",
+    leinwandLabel: "Circle with n points; every point k is joined to the point m·k mod n",
+    mMinus: "decrease m by 1", mPlus: "increase m by 1", animieren: "▶ Animate", anhalten: "❚❚ Pause", schritt: "m + 0.1", bunt: "colour",
+    eigenschaften: "Properties", vorlagen: "Nice patterns",
+    ggT: "gcd(m, n)", perm: "Permutation?", bild: "points hit", fix: "fixed points (m·k ≡ k)", kurve: "Envelope",
+    ja: "yes – every point is hit exactly once", nein: "no", nichtGanz: "m is not an integer – intermediate frame of the animation",
+    kardioide: "cardioid (1 cusp)", nephroide: "nephroid (2 cusps)", epi: "epicycloid with {s} cusps", keine: "–",
+    raetselNr: "Puzzle", punkte: "Points", rekord: "Record", stufeLabel: "Difficulty", leicht: "n known", schwer: "find n and m",
+    zielLabel: "Target pattern", frageLeicht: "Use the sliders to reproduce this pattern. Here n = {n}; find m.",
+    frageSchwer: "Use the sliders to reproduce this pattern: find n (count the points) and m.",
+    pruefen: "Check", tipp: "Hint (−3)", aufgeben: "Reveal", weiter: "Next ▸",
+    rRichtig: "Correct! +{p} points", rFalschN: "The number of points n is not right yet.", rFalschM: "n is right, but m is not yet.",
+    rGanz: "Set m to a whole number.", rTippText: "Count the cusps: m usually gives m − 1 cusps. Also: m lies between {a} and {b}.",
+    rLoesung: "Solution: n = {n}, m = {m}.", rekordNeu: " New record!",
+    geloesteAufgaben: "solved", serie: "Streak", neueAufgabe: "New exercise ▸",
+    aRichtig: "Correct! +10", aFalsch: "Sorry, that's wrong.",
+    a1t: "Permutations", a1f: "For which m ∈ {1, …, {n1}} is k ↦ m·k mod {n} a permutation of the points (every point hit exactly once)? Select all. Tip: a click shows the pattern.",
+    a1e: "k ↦ m·k is bijective exactly when gcd(m, {n}) = 1. There are φ({n}) = {phi} such numbers: {liste}.",
+    a2t: "Inverse modulo n", a2f: "Find x ∈ {0, …, {n1}} with {a} · x ≡ 1 (mod {n}).",
+    a2e: "{a} · {x} = {p} = {q} · {n} + 1. Since gcd({a}, {n}) = 1, Bézout guarantees exactly one such x (extended Euclidean algorithm).",
+    a3t: "Size of the image", a3f: "How many different points are hit for n = {n} and m = {m}?",
+    a3e: "The multiples of m modulo n are exactly the multiples of d = gcd({m}, {n}) = {d}; there are n / d = {e} of them.",
+    a4t: "Fixed points", a4f: "How many points k ∈ {0, …, {n1}} stay fixed for n = {n}, m = {m}, i.e. m·k ≡ k (mod n)?",
+    a4e: "m·k ≡ k ⇔ (m − 1)·k ≡ 0 (mod n). This has exactly gcd(m − 1, n) = gcd({m1}, {n}) = {e} solutions.",
+    a5t: "Orbit length", a5f: "Start at point 1 and follow the lines: 1 → {m} → {m}² → … (mod {n}). After how many steps are you back at 1 for the first time?",
+    a5e: "This is the order of {m} modulo {n}: {m}^{e} ≡ 1. It divides φ({n}) = {phi} (Euler's theorem).",
+    matheTitel: "The maths behind it",
+    mathe: `
+<h3>Arithmetic modulo n</h3>
+<p>Two integers are <b>congruent modulo n</b>, <span class="formel">a ≡ b (mod n)</span>, if n divides the difference a − b – that is, if a and b leave the same remainder when divided by n. The remainders 0, 1, …, n − 1 form the ring <span class="formel">ℤ/nℤ</span>; you can add and multiply them like on a clock face. Exactly these n remainders sit on the circle.</p>
+<h3>The picture: k ↦ m·k mod n</h3>
+<p>Every point k is joined to the point m·k mod n. For large n you see the <b>envelope</b> of the many chords: joining the angle θ to the angle m·θ gives an <b>epicycloid with m − 1 cusps</b> – for m = 2 the <b>cardioid</b> (heart curve), for m = 3 the <b>nephroid</b> (kidney curve). It is the same curve that appears as a light reflection in a coffee cup (a caustic). The animation also allows non-integer m and shows how the curves morph into each other.</p>
+<h3>When is it a permutation?</h3>
+<p>The map k ↦ m·k is bijective exactly when <span class="formel">gcd(m, n) = 1</span>:</p>
+<ul>
+<li>If gcd(m, n) = 1, <b>Bézout's lemma</b> gives integers x, y with <span class="formel">m·x + n·y = 1</span>, so <span class="formel">m·x ≡ 1 (mod n)</span>. Multiplying by the <b>inverse</b> x undoes the map.</li>
+<li>If d = gcd(m, n) &gt; 1, then m·(n/d) ≡ 0 ≡ m·0: two points have the same image. In general exactly <span class="formel">n / gcd(m, n)</span> points are hit.</li>
+</ul>
+<p>The number of remainders coprime to n is <b>Euler's totient φ</b>, e.g. φ(12) = 4 (m = 1, 5, 7, 11). Fixed points are the solutions of (m − 1)·k ≡ 0; there are <span class="formel">gcd(m − 1, n)</span> of them.</p>
+<h3>Computing inverses</h3>
+<p>The <b>extended Euclidean algorithm</b> finds x and y. Example 7 modulo 26:<br>
+26 = 3·7 + 5, 7 = 1·5 + 2, 5 = 2·2 + 1. Backwards: 1 = 5 − 2·2 = 3·5 − 2·7 = 3·26 − 11·7.<br>
+So −11 ≡ 15 is the inverse: 7 · 15 = 105 = 4·26 + 1.</p>
+<h3>Orbits and Euler's theorem</h3>
+<p>Following the lines from 1 you visit 1, m, m², m³, … If gcd(m, n) = 1 you eventually return to 1; the length of this orbit is the <b>order</b> of m. It divides φ(n), which gives <b>Euler's theorem</b> <span class="formel">m<sup>φ(n)</sup> ≡ 1 (mod n)</span> – for primes p this is Fermat's little theorem <span class="formel">m<sup>p−1</sup> ≡ 1 (mod p)</span>. The RSA encryption scheme is based on it.</p>`
+  }
+};
+
+// ---------- Sprache ----------
+const SPRACHE = (() => {
+  const q = new URLSearchParams(location.search).get("lang");
+  if (q === "de" || q === "en") return q;
+  return String(navigator.language || "de").toLowerCase().startsWith("en") ? "en" : "de";
+})();
+const T = TEXTE[SPRACHE];
+document.documentElement.lang = SPRACHE;
+document.title = T.titel + " – " + T.untertitel;
+function fuelle(s, w) { return s.replace(/\{(\w+)\}/g, (m, k) => (k in w ? w[k] : m)); }
+document.querySelectorAll("[data-t]").forEach(el => { el.textContent = T[el.dataset.t]; });
+document.querySelectorAll("[data-th]").forEach(el => { el.innerHTML = T[el.dataset.th]; });
+document.querySelectorAll("[data-ta]").forEach(el => { el.setAttribute("aria-label", T[el.dataset.ta]); });
+const BEWEGUNG = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const DUNKEL = window.matchMedia("(prefers-color-scheme: dark)");
+const zahl = x => (SPRACHE === "de" ? String(x).replace(".", ",") : String(x));
+
+// ---------- Zahlentheorie ----------
+const ggT = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+const mod = (a, n) => ((a % n) + n) % n;
+const phi = n => { let c = 0; for (let k = 1; k <= n; k++) if (ggT(k, n) === 1) c++; return c; };
+function inverses(a, n) { for (let x = 0; x < n; x++) if (mod(a * x, n) === 1) return x; return -1; }
+function ordnung(m, n) { let x = mod(m, n), e = 1; while (x !== 1 && e <= n) { x = mod(x * m, n); e++; } return e; }
+const zufall = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+
+// ---------- Zustand ----------
+const S = { n: 200, m: 2, bunt: true, modus: "entdecken", anim: false, letzte: 0, markiert: null };
+const SCHL_R = "spiel-modulo-kreis-rekord";
+let rekord = 0;
+try { rekord = Number(localStorage.getItem(SCHL_R)) || 0; } catch (e) { rekord = 0; }
+
+// ---------- Zeichnen ----------
+const cv = document.getElementById("leinwand"), ctx = cv.getContext("2d");
+const zcv = document.getElementById("ziel"), zctx = zcv.getContext("2d");
+function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function passe(c, g) {
+  const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  c.width = Math.max(1, Math.round(r.width * d)); c.height = Math.max(1, Math.round(r.height * d));
+  g.setTransform(d, 0, 0, d, 0, 0);
+  return [r.width, r.height];
+}
+let W = 0, H = 0, ZW = 0, ZH = 0;
+function figur(g, w, h, n, m, opt) {
+  opt = opt || {};
+  g.fillStyle = css("--kachel"); g.fillRect(0, 0, w, h);
+  if (w < 10) return;
+  const rand = opt.klein ? 10 : (n <= 30 ? 34 : 22);
+  const R = Math.min(w, h) / 2 - rand, cx = w / 2, cy = h / 2 + (opt.klein ? 0 : 8);
+  const P = t => { const a = Math.PI + 2 * Math.PI * t / n; return [cx + R * Math.cos(a), cy - R * Math.sin(a)]; };
+  g.strokeStyle = css("--rahmen"); g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.stroke();
+  const dunkel = DUNKEL.matches, blau = css("--blau");
+  const lw = (opt.klein ? 0.7 : 1) * (n > 250 ? 0.6 : n > 100 ? 0.85 : 1.3);
+  g.lineWidth = lw;
+  const ganz = Math.abs(m - Math.round(m)) < 1e-9;
+  for (let k = 0; k < n; k++) {
+    const ziel = ganz ? mod(Math.round(m) * k, n) : m * k;
+    if (ganz && ziel === k) continue;
+    const a = P(k), b = P(ziel);
+    g.strokeStyle = (S.bunt && !opt.einfarbig) ? `hsla(${(k / n) * 330},${dunkel ? 75 : 70}%,${dunkel ? 65 : 45}%,.85)` : blau;
+    if (opt.einfarbig || !S.bunt) g.globalAlpha = 0.75;
+    g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+    g.globalAlpha = 1;
+  }
+  if (n <= 120) {
+    const text = css("--text"), r = n <= 40 ? 3.5 : 2;
+    g.fillStyle = text;
+    for (let k = 0; k < n; k++) { const p = P(k); g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); }
+    if (ganz && n <= 60) { // Fixpunkte markieren
+      g.strokeStyle = css("--akzent"); g.lineWidth = 2;
+      for (let k = 0; k < n; k++) if (mod(Math.round(m) * k, n) === k) { const p = P(k); g.beginPath(); g.arc(p[0], p[1], r + 4, 0, 7); g.stroke(); }
+    }
+    if (n <= 30 && !opt.klein) {
+      g.font = "12px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = css("--schwach");
+      for (let k = 0; k < n; k++) { const a = Math.PI + 2 * Math.PI * k / n; g.fillText(String(k), cx + (R + 16) * Math.cos(a), cy - (R + 16) * Math.sin(a)); }
+    }
+  }
+}
+function zeichne() {
+  if (!W) return;
+  figur(ctx, W, H, S.n, S.m);
+  const mt = Math.abs(S.m - Math.round(S.m)) < 1e-9 ? String(Math.round(S.m)) : zahl(S.m.toFixed(2));
+  document.getElementById("marke").textContent = `n = ${S.n}, m = ${mt}`;
+}
+function zeichneZiel() { if (ZW && R_.n) figur(zctx, ZW, ZH, R_.n, R_.m, { klein: true }); }
+function groesse() { [W, H] = passe(cv, ctx); zeichne(); if (!document.getElementById("p-raetsel").hidden) { [ZW, ZH] = passe(zcv, zctx); zeichneZiel(); } }
+
+// ---------- Regler ----------
+const rN = document.getElementById("r-n"), rM = document.getElementById("r-m");
+function setze(n, m, ohneRegler) {
+  S.n = Math.max(2, Math.min(400, Math.round(n)));
+  S.m = Math.max(0, Math.min(100, m));
+  if (!ohneRegler) { rN.value = S.n; rM.value = S.m; }
+  document.getElementById("l-n").textContent = "n = " + S.n;
+  const ganz = Math.abs(S.m - Math.round(S.m)) < 1e-9;
+  document.getElementById("l-m").textContent = "m = " + (ganz ? Math.round(S.m) : zahl(S.m.toFixed(2)));
+  rM.setAttribute("aria-valuetext", ganz ? String(Math.round(S.m)) : S.m.toFixed(2));
+  info(); zeichne();
+}
+rN.addEventListener("input", () => setze(Number(rN.value), S.m, true));
+rM.addEventListener("input", () => { stopp(); setze(S.n, Number(rM.value), true); });
+document.getElementById("b-m-minus").addEventListener("click", () => { stopp(); setze(S.n, Math.max(0, Math.ceil(S.m - 1 - 1e-9))); });
+document.getElementById("b-m-plus").addEventListener("click", () => { stopp(); setze(S.n, Math.min(100, Math.floor(S.m + 1 + 1e-9))); });
+document.getElementById("b-schritt").addEventListener("click", () => setze(S.n, Math.round((S.m + 0.1) * 100) / 100 % 100));
+document.getElementById("b-bunt").addEventListener("click", e => { S.bunt = !S.bunt; e.currentTarget.setAttribute("aria-pressed", String(S.bunt)); zeichne(); zeichneZiel(); });
+const bAnim = document.getElementById("b-anim");
+if (!BEWEGUNG) { bAnim.hidden = true; document.getElementById("b-schritt").hidden = false; }
+function stopp() { if (!S.anim) return; S.anim = false; bAnim.setAttribute("aria-pressed", "false"); bAnim.textContent = T.animieren; }
+bAnim.addEventListener("click", () => {
+  if (S.anim) { stopp(); return; }
+  S.anim = true; bAnim.setAttribute("aria-pressed", "true"); bAnim.textContent = T.anhalten; S.letzte = performance.now();
+  requestAnimationFrame(schleife);
+});
+function schleife(t) {
+  if (!S.anim) return;
+  const dt = Math.min(0.1, (t - S.letzte) / 1000); S.letzte = t;
+  let m = S.m + dt * 0.35; if (m > 100) m = 0;
+  setze(S.n, m);
+  requestAnimationFrame(schleife);
+}
+function info() {
+  const dl = document.getElementById("info"); dl.innerHTML = "";
+  const zeile = (a, b) => { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = a; dd.textContent = b; dl.append(dt, dd); };
+  const ganz = Math.abs(S.m - Math.round(S.m)) < 1e-9, m = Math.round(S.m), n = S.n;
+  if (!ganz) { zeile("m", T.nichtGanz); }
+  else {
+    const d = ggT(m, n);
+    zeile(T.ggT, String(d));
+    zeile(T.perm, d === 1 ? T.ja : T.nein);
+    zeile(T.bild, `${n / d} / ${n}`);
+    zeile(T.fix, String(ggT(m - 1, n)));
+  }
+  const mr = Math.round(S.m);
+  zeile(T.kurve, !ganz || mr < 2 ? T.keine : mr === 2 ? T.kardioide : mr === 3 ? T.nephroide : fuelle(T.epi, { s: mr - 1 }));
+}
+const VORLAGEN = [[200, 2], [200, 3], [300, 5], [200, 34], [397, 100], [255, 52]];
+const elV = document.getElementById("vorlagen");
+VORLAGEN.forEach(([n, m]) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "knopf"; b.textContent = `${n} · ${m}`;
+  b.setAttribute("aria-label", `n = ${n}, m = ${m}`);
+  b.addEventListener("click", () => { stopp(); setze(n, m); });
+  elV.appendChild(b);
+});
+
+// ---------- Rätsel ----------
+const R_ = { n: 0, m: 0, leicht: true, runde: 1, punkte: 0, wert: 10, fertig: false };
+function rStand() {
+  document.getElementById("r-runde").textContent = R_.runde;
+  document.getElementById("r-punkte").textContent = R_.punkte;
+  document.getElementById("r-rekord").textContent = rekord;
+  document.getElementById("s-leicht").setAttribute("aria-pressed", String(R_.leicht));
+  document.getElementById("s-schwer").setAttribute("aria-pressed", String(!R_.leicht));
+}
+function rMeldung(t, art) { const el = document.getElementById("r-meldung"); el.textContent = t; el.className = "meldung" + (art ? " " + art : ""); }
+function neuesRaetsel() {
+  if (R_.leicht) { R_.n = [60, 90, 120, 150, 180, 200][zufall(0, 5)]; R_.m = zufall(2, 12); }
+  else { R_.n = zufall(9, 30); do { R_.m = zufall(2, R_.n - 1); } while (ggT(R_.m, R_.n) === R_.n); }
+  R_.wert = 10; R_.fertig = false;
+  document.getElementById("r-frage").textContent = R_.leicht ? fuelle(T.frageLeicht, { n: R_.n }) : T.frageSchwer;
+  rMeldung("");
+  document.getElementById("b-rweiter").hidden = true;
+  ["b-pruefen", "b-rtipp", "b-aufgeben"].forEach(id => { document.getElementById(id).disabled = false; });
+  stopp();
+  setze(R_.leicht ? R_.n : 20, 1);
+  rStand(); zeichneZiel();
+}
+document.getElementById("b-pruefen").addEventListener("click", () => {
+  if (R_.fertig) return;
+  if (Math.abs(S.m - Math.round(S.m)) > 1e-9) { rMeldung(T.rGanz, "schlecht"); return; }
+  if (S.n !== R_.n) { R_.wert = Math.max(2, R_.wert - 2); rMeldung(T.rFalschN, "schlecht"); return; }
+  if (mod(Math.round(S.m) - R_.m, R_.n) !== 0) { R_.wert = Math.max(2, R_.wert - 2); rMeldung(T.rFalschM, "schlecht"); return; }
+  R_.punkte += R_.wert;
+  let t = fuelle(T.rRichtig, { p: R_.wert });
+  if (R_.punkte > rekord) { rekord = R_.punkte; t += T.rekordNeu; try { localStorage.setItem(SCHL_R, String(rekord)); } catch (e) { /* egal */ } }
+  rMeldung(t, "gut"); rFertig();
+});
+function rFertig() {
+  R_.fertig = true;
+  ["b-pruefen", "b-rtipp", "b-aufgeben"].forEach(id => { document.getElementById(id).disabled = true; });
+  const w = document.getElementById("b-rweiter"); w.hidden = false; w.focus(); rStand();
+}
+document.getElementById("b-rtipp").addEventListener("click", e => {
+  R_.wert = Math.max(2, R_.wert - 3); e.currentTarget.disabled = true;
+  const a = Math.max(2, R_.m - zufall(1, 3)), b = R_.m + zufall(1, 3);
+  rMeldung(fuelle(T.rTippText, { a, b }));
+});
+document.getElementById("b-aufgeben").addEventListener("click", () => {
+  setze(R_.n, R_.m); rMeldung(fuelle(T.rLoesung, { n: R_.n, m: R_.m })); rFertig();
+});
+document.getElementById("b-rweiter").addEventListener("click", () => { R_.runde++; neuesRaetsel(); });
+document.getElementById("s-leicht").addEventListener("click", () => { R_.leicht = true; R_.runde = 1; R_.punkte = 0; neuesRaetsel(); });
+document.getElementById("s-schwer").addEventListener("click", () => { R_.leicht = false; R_.runde = 1; R_.punkte = 0; neuesRaetsel(); });
+
+// ---------- Aufgaben ----------
+const A = { typ: 0, daten: null, punkte: 0, anzahl: 0, serie: 0, beantwortet: false, auswahl: new Set() };
+const elEin = document.getElementById("a-eingabe");
+function aMeldung(t, art) { const el = document.getElementById("a-meldung"); el.textContent = t; el.className = "meldung" + (art ? " " + art : ""); }
+function aStand() { document.getElementById("a-anzahl").textContent = A.anzahl; document.getElementById("a-punkte").textContent = A.punkte; document.getElementById("a-serie").textContent = A.serie; }
+function zahlFeld() {
+  const inp = document.createElement("input");
+  inp.type = "number"; inp.id = "a-zahl"; inp.min = "0"; inp.inputMode = "numeric";
+  inp.setAttribute("aria-labelledby", "a-frage");
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") aPruefen(); });
+  elEin.appendChild(inp);
+  return inp;
+}
+function neueAufgabe() {
+  A.beantwortet = false; A.auswahl = new Set(); elEin.innerHTML = "";
+  aMeldung(""); document.getElementById("a-erklaerung").textContent = "";
+  document.getElementById("b-apruefen").disabled = false;
+  let typ; do { typ = zufall(1, 5); } while (typ === A.typ);
+  A.typ = typ;
+  let n, m, d = {};
+  if (typ === 1) {
+    n = [8, 9, 10, 12, 14, 15, 16, 18, 20][zufall(0, 8)];
+    d = { n, n1: n - 1 };
+    const wahl = document.createElement("div"); wahl.className = "wahl"; wahl.setAttribute("role", "group"); wahl.setAttribute("aria-labelledby", "a-frage");
+    for (let k = 1; k < n; k++) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "knopf"; b.textContent = String(k); b.dataset.k = k; b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", () => {
+        if (A.beantwortet) { setze(n, k); return; }
+        if (A.auswahl.has(k)) A.auswahl.delete(k); else A.auswahl.add(k);
+        b.setAttribute("aria-pressed", String(A.auswahl.has(k)));
+        setze(n, k);
+      });
+      wahl.appendChild(b);
+    }
+    elEin.appendChild(wahl);
+    setze(n, 1);
+  } else if (typ === 2) {
+    n = zufall(7, 30); do { m = zufall(2, n - 1); } while (ggT(m, n) !== 1);
+    d = { n, n1: n - 1, a: m }; zahlFeld(); setze(n, m);
+  } else if (typ === 3) {
+    n = zufall(12, 40); do { m = zufall(2, n - 1); } while (ggT(m, n) === 1 && Math.random() < 0.7);
+    d = { n, m }; zahlFeld(); setze(n, m);
+  } else if (typ === 4) {
+    n = zufall(10, 40); do { m = zufall(2, n - 1); } while (ggT(m - 1, n) === 1 && Math.random() < 0.7);
+    d = { n, n1: n - 1, m }; zahlFeld(); setze(n, m);
+  } else {
+    n = [7, 9, 10, 11, 13, 14, 15, 17, 19, 21][zufall(0, 9)]; do { m = zufall(2, n - 1); } while (ggT(m, n) !== 1);
+    d = { n, m }; zahlFeld(); setze(n, m);
+  }
+  A.daten = d;
+  document.getElementById("a-titel").textContent = T["a" + typ + "t"];
+  document.getElementById("a-frage").textContent = fuelle(T["a" + typ + "f"], d);
+  aStand();
+}
+function aPruefen() {
+  if (A.beantwortet) return;
+  const d = A.daten, n = d.n;
+  let ok = false, erkl = "";
+  if (A.typ === 1) {
+    const richtig = []; for (let k = 1; k < n; k++) if (ggT(k, n) === 1) richtig.push(k);
+    ok = richtig.length === A.auswahl.size && richtig.every(k => A.auswahl.has(k));
+    elEin.querySelectorAll("button").forEach(b => {
+      const k = Number(b.dataset.k), soll = richtig.includes(k), ist = A.auswahl.has(k);
+      if (soll && ist) b.classList.add("richtig"); else if (ist) b.classList.add("falsch"); else if (soll) b.classList.add("fehlt");
+    });
+    erkl = fuelle(T.a1e, { n, phi: richtig.length, liste: richtig.join(", ") });
+  } else {
+    const inp = document.getElementById("a-zahl");
+    if (inp.value.trim() === "") { inp.focus(); return; }
+    const v = Number(inp.value);
+    if (A.typ === 2) { const x = inverses(d.a, n); ok = mod(d.a * v, n) === 1 && v >= 0 && v < n; erkl = fuelle(T.a2e, { a: d.a, x, n, p: d.a * x, q: Math.floor(d.a * x / n) }); }
+    if (A.typ === 3) { const g = ggT(d.m, n), e = n / g; ok = v === e; erkl = fuelle(T.a3e, { m: d.m, n, d: g, e }); }
+    if (A.typ === 4) { const e = ggT(d.m - 1, n); ok = v === e; erkl = fuelle(T.a4e, { m1: d.m - 1, n, e }); }
+    if (A.typ === 5) { const e = ordnung(d.m, n); ok = v === e; erkl = fuelle(T.a5e, { m: d.m, n, e, phi: phi(n) }); }
+    inp.disabled = true;
+  }
+  A.beantwortet = true;
+  if (ok) { A.punkte += 10; A.anzahl++; A.serie++; aMeldung(T.aRichtig, "gut"); } else { A.serie = 0; aMeldung(T.aFalsch, "schlecht"); }
+  document.getElementById("a-erklaerung").textContent = erkl;
+  document.getElementById("b-apruefen").disabled = true;
+  aStand(); document.getElementById("b-aweiter").focus();
+}
+document.getElementById("b-apruefen").addEventListener("click", aPruefen);
+document.getElementById("b-aweiter").addEventListener("click", neueAufgabe);
+
+// ---------- Modus ----------
+function modus(m) {
+  S.modus = m; stopp();
+  [["entdecken", "m-entdecken"], ["raetsel", "m-raetsel"], ["aufgaben", "m-aufgaben"]].forEach(([k, id]) => document.getElementById(id).setAttribute("aria-pressed", String(k === m)));
+  document.getElementById("p-entdecken").hidden = m !== "entdecken";
+  document.getElementById("p-raetsel").hidden = m !== "raetsel";
+  document.getElementById("p-aufgaben").hidden = m !== "aufgaben";
+  document.getElementById("b-anim").disabled = m === "raetsel";
+  if (m === "raetsel") { [ZW, ZH] = passe(zcv, zctx); if (!R_.n) neuesRaetsel(); else { rStand(); zeichneZiel(); } }
+  if (m === "aufgaben" && !A.daten) neueAufgabe();
+}
+document.getElementById("m-entdecken").addEventListener("click", () => modus("entdecken"));
+document.getElementById("m-raetsel").addEventListener("click", () => modus("raetsel"));
+document.getElementById("m-aufgaben").addEventListener("click", () => modus("aufgaben"));
+
+// ---------- Start ----------
+DUNKEL.addEventListener("change", () => { zeichne(); zeichneZiel(); });
+new ResizeObserver(groesse).observe(document.querySelector(".buehne"));
+const PARAM = new URLSearchParams(location.search);
+setze(200, 2);
+groesse();
+if (PARAM.get("demo") === "1") setze(300, 5);
+const pm = PARAM.get("modus");
+if (pm === "raetsel" || pm === "aufgaben") modus(pm);
+</script>
+</body>
+</html>
